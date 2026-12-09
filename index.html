@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0B1F3A" />
+<title>QueueLess | Wait smart. Not in line.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+      colors: { navy: {
+        50:'#F2F5FA',100:'#E1E8F3',200:'#C2D0E6',300:'#93A9CC',400:'#5F7DAE',500:'#3C5C91',
+        600:'#2A4577',700:'#1C3560',800:'#12294A',900:'#0B1F3A',950:'#071528' } }
+    } }
+  };
+</script>
+<style>
+  :root { --navy:#0B1F3A; --teal:#14B8A6; --page:#EEF3F8; }
+  [hidden] { display:none !important; }
+  html { scroll-behavior:smooth; }
+  body { font-family:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; background:var(--page); }
+  .bg-page { background:var(--page); }
+  :focus-visible { outline:2px solid #14B8A6; outline-offset:2px; }
+  .ic { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+
+  /* surfaces */
+  .card { background:#fff; border:1px solid #E2E8F0; border-radius:1.5rem;
+          box-shadow:0 1px 2px rgba(11,31,58,.04), 0 12px 30px -16px rgba(11,31,58,.2); }
+  .lift { transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+  .lift:hover { transform:translateY(-3px); box-shadow:0 18px 36px -16px rgba(11,31,58,.32); }
+  .hero-chip { display:inline-flex; align-items:center; gap:.5rem; padding:.4rem .85rem; border-radius:999px;
+               background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); font-size:.8rem; font-weight:600; }
+
+  /* buttons + inputs */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.75rem;
+         padding:.6rem 1rem; border-radius:.875rem; border:1px solid transparent; font-size:.875rem;
+         font-weight:700; line-height:1.1; cursor:pointer; transition:background .15s, transform .15s, box-shadow .15s; }
+  .btn:active:not(:disabled) { transform:scale(.97); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn.is-busy { opacity:.7; cursor:progress; }
+  .btn-primary { background:#14B8A6; color:#04201C; box-shadow:0 8px 18px -8px rgba(20,184,166,.7); }
+  .btn-primary:hover:not(:disabled) { background:#0FA394; }
+  .btn-navy { background:#0B1F3A; color:#fff; }
+  .btn-navy:hover:not(:disabled) { background:#12294A; }
+  .btn-ok { background:#059669; color:#fff; }
+  .btn-ok:hover:not(:disabled) { background:#047857; }
+  .btn-warn { background:#FEF3C7; color:#92400E; border-color:#FCD34D; }
+  .btn-warn:hover:not(:disabled) { background:#FDE68A; }
+  .btn-danger { background:#fff; color:#B91C1C; border-color:#FCA5A5; }
+  .btn-danger:hover:not(:disabled) { background:#FEF2F2; }
+  .btn-danger.armed { background:#DC2626; color:#fff; border-color:#DC2626; }
+  .btn-ghost { background:rgba(255,255,255,.08); color:#E1E8F3; border-color:rgba(255,255,255,.2); }
+  .btn-ghost:hover:not(:disabled) { background:rgba(255,255,255,.16); }
+  .input { width:100%; min-height:2.9rem; padding:.65rem .9rem; border-radius:.875rem; border:1px solid #CBD5E1;
+           background:#F8FAFC; color:#0B1F3A; font-size:.95rem; transition:border-color .15s, box-shadow .15s, background .15s; }
+  .input:hover { border-color:#94A3B8; }
+  .input:focus { outline:none; border-color:#14B8A6; background:#fff; box-shadow:0 0 0 3px rgba(20,184,166,.25); }
+  .label { display:block; margin-bottom:.35rem; font-size:.8rem; font-weight:700; color:#334155; }
+
+  /* priority chips (radio) */
+  .prio input { position:absolute; opacity:0; pointer-events:none; }
+  .prio-body { display:flex; align-items:center; gap:.6rem; padding:.7rem .85rem; border-radius:1rem; border:2px solid #E2E8F0;
+               background:#fff; color:#334155; font-size:.85rem; font-weight:700; cursor:pointer; transition:all .15s; }
+  .prio-body:hover { border-color:#94A3B8; }
+  .prio input:focus-visible + .prio-body { outline:2px solid #14B8A6; outline-offset:2px; }
+  .prio[data-level="0"] input:checked + .prio-body { border-color:#14B8A6; background:#F0FDFA; color:#0F766E; }
+  .prio[data-level="1"] input:checked + .prio-body { border-color:#F59E0B; background:#FFFBEB; color:#92400E; }
+  .prio[data-level="2"] input:checked + .prio-body { border-color:#DC2626; background:#FEF2F2; color:#B91C1C; }
+
+  /* service cards */
+  .svc { text-align:left; border:2px solid #E2E8F0; background:#fff; border-radius:1.25rem; padding:1rem; cursor:pointer; width:100%; }
+  .svc[aria-pressed="true"] { border-color:#14B8A6; background:linear-gradient(180deg,#F0FDFA,#fff); box-shadow:0 0 0 4px rgba(20,184,166,.15); }
+
+  /* animations */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+  .fade-in { animation:fadeUp .55s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes shimmer { 0% { background-position:100% 0; } 100% { background-position:-100% 0; } }
+  .skeleton { background:linear-gradient(90deg,#E2E8F0 25%,#F1F5F9 40%,#E2E8F0 60%); background-size:200% 100%; animation:shimmer 1.4s linear infinite; border-radius:.875rem; }
+  .skeleton-dark { background:linear-gradient(90deg,#12294A 25%,#1C3560 40%,#12294A 60%); background-size:200% 100%; animation:shimmer 1.4s linear infinite; border-radius:.875rem; }
+  @keyframes pulseRed { 0% { box-shadow:0 0 0 0 rgba(220,38,38,.55); } 70% { box-shadow:0 0 0 10px rgba(220,38,38,0); } 100% { box-shadow:0 0 0 0 rgba(220,38,38,0); } }
+  .pulse-red { animation:pulseRed 1.6s ease-out infinite; }
+  @keyframes dotPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.35; transform:scale(1.6); } }
+  .live-dot { animation:dotPulse 1.6s ease-in-out infinite; }
+  @keyframes turnGlow { 0%,100% { box-shadow:0 0 0 0 rgba(20,184,166,.55); } 50% { box-shadow:0 0 0 18px rgba(20,184,166,0); } }
+  .turn-glow { animation:turnGlow 1.6s ease-out infinite; }
+  @keyframes bellRing { 0%,100% { transform:rotate(0); } 10%,30%,50% { transform:rotate(14deg); } 20%,40%,60% { transform:rotate(-14deg); } 70% { transform:rotate(0); } }
+  .bell-ring { animation:bellRing 2s ease-in-out infinite; transform-origin:top center; }
+  @keyframes blinkCard { 0%,100% { background-color:#12294A; box-shadow:0 0 0 0 rgba(20,184,166,0); }
+                         50% { background-color:#0F766E; box-shadow:0 0 0 14px rgba(20,184,166,.25); } }
+  .blink-card { animation:blinkCard .9s ease-in-out 6; }
+  .ring-anim { transition:stroke-dashoffset .8s ease; }
+  .toast-in { animation:fadeUp .3s ease both; }
+
+  /* ticket */
+  .ticket { filter:drop-shadow(0 18px 22px rgba(11,31,58,.18)); }
+
+  /* toasts */
+  .toast { display:flex; align-items:flex-start; gap:.65rem; padding:.8rem .9rem; border-radius:1rem; color:#fff; font-size:.875rem;
+           box-shadow:0 14px 30px -10px rgba(7,21,40,.5); max-width:24rem; width:100%; }
+  .toast-success { background:#0F766E; } .toast-error { background:#B91C1C; }
+  .toast-warn { background:#B45309; } .toast-info { background:#1C3560; }
+
+  /* display board */
+  #board { background:radial-gradient(1200px 500px at 85% -10%, rgba(20,184,166,.18), transparent 60%), linear-gradient(160deg,#071528,#0B1F3A 55%,#12294A); }
+  #board:fullscreen { border-radius:0; overflow:auto; padding:2rem; }
+  .board-token { font-size:clamp(3.5rem, 11vw, 8rem); line-height:1; font-weight:900; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  #board:fullscreen .board-token { font-size:clamp(5rem, 13vw, 12rem); }
+  .board-card { background:#12294A; border:1px solid rgba(255,255,255,.1); border-radius:1.75rem; }
+  .board-card.emergency { border-color:#EF4444; box-shadow:0 0 0 2px rgba(239,68,68,.35), 0 0 40px -6px rgba(239,68,68,.5); }
+
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background:#94A3B8; border-radius:4px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
+  }
+</style>
+</head>
+
+<body class="text-navy-900 antialiased min-h-screen flex flex-col">
+
+<!-- Icon sprite (Lucide style), defined once and reused with <use> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></symbol>
+    <symbol id="i-layout-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+    <symbol id="i-landmark" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></symbol>
+    <symbol id="i-stethoscope" viewBox="0 0 24 24"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></symbol>
+    <symbol id="i-graduation-cap" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-accessibility" viewBox="0 0 24 24"><circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/></symbol>
+    <symbol id="i-siren" viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/></symbol>
+    <symbol id="i-phone-call" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/><path d="M14.05 2a9 9 0 0 1 8 7.94"/><path d="M14.05 6A5 5 0 0 1 18 10"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-user-x" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-volume-2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+    <symbol id="i-volume-x" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 13a10 10 0 0 1 14 0"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 20 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><line x1="2" x2="22" y1="2" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><line x1="12" x2="12.01" y1="20" y2="20"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></symbol>
+  </defs>
+</svg>
+
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-navy-900">Skip to content</a>
+
+<!-- ============ HEADER ============ -->
+<header class="relative overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-navy-700 text-white shadow-lg">
+  <div class="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-teal-500/20 blur-3xl"></div>
+  <div class="pointer-events-none absolute -bottom-24 left-1/4 h-56 w-56 rounded-full bg-teal-400/10 blur-3xl"></div>
+  <div class="relative mx-auto max-w-7xl px-4 pt-4 sm:pt-5">
+    <div class="flex items-center justify-between gap-3">
+      <a href="#customer" class="flex items-center gap-3 rounded-2xl" aria-label="QueueLess home">
+        <span class="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-teal-300 to-teal-600 text-navy-950 shadow-lg shadow-teal-900/30">
+          <svg class="ic h-6 w-6" aria-hidden="true"><use href="#i-ticket"/></svg>
+        </span>
+        <span>
+          <span class="block text-xl font-extrabold leading-tight tracking-tight">Queue<span class="text-teal-400">Less</span></span>
+          <span class="block text-xs text-navy-200">Wait smart. Not in line.</span>
+        </span>
+      </a>
+      <div id="live-pill" role="status" aria-live="polite"></div>
+    </div>
+
+    <nav class="mt-4 pb-4" aria-label="Sections">
+      <div id="tablist" role="tablist" class="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white/10 p-1 sm:inline-grid sm:w-auto">
+        <button id="tab-customer" role="tab" type="button" data-action="tab" data-tab="customer" aria-controls="panel-customer"
+                class="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition sm:px-5">
+          <svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-ticket"/></svg><span>Customer</span></button>
+        <button id="tab-admin" role="tab" type="button" data-action="tab" data-tab="admin" aria-controls="panel-admin"
+                class="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition sm:px-5">
+          <svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span>Admin</span></button>
+        <button id="tab-display" role="tab" type="button" data-action="tab" data-tab="display" aria-controls="panel-display"
+                class="flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition sm:px-5">
+          <svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span></button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<!-- Connection problem banner -->
+<div id="net-banner" hidden>
+  <div class="bg-amber-100 text-amber-900 border-b border-amber-200">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-2.5 text-sm font-semibold" role="alert">
+      <svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-alert-triangle"/></svg>
+      <span class="flex-1">Connection problem. Showing the last known data.</span>
+      <button type="button" class="btn btn-warn !min-h-0 !py-1.5" data-action="retry">
+        <svg class="ic h-4 w-4" aria-hidden="true"><use href="#i-refresh"/></svg>Retry</button>
+    </div>
+  </div>
+</div>
+
+<main id="main" class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+
+  <!-- ============ CUSTOMER ============ -->
+  <section id="panel-customer" role="tabpanel" aria-labelledby="tab-customer" tabindex="-1">
+    <div class="fade-in relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-900 via-navy-800 to-teal-700 p-6 text-white shadow-xl sm:p-8">
+      <div class="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-teal-400/20 blur-2xl"></div>
+      <h1 class="relative text-2xl font-extrabold tracking-tight sm:text-3xl">Take a token. Keep your place.</h1>
+      <p class="relative mt-1 max-w-xl text-sm text-navy-100 sm:text-base">Pick a service, get a digital ticket and watch your turn approach in real time.</p>
+      <ul class="relative mt-5 flex flex-wrap gap-2">
+        <li class="hero-chip"><svg class="ic h-4 w-4 text-teal-300" aria-hidden="true"><use href="#i-clock"/></svg>Live wait time</li>
+        <li class="hero-chip"><svg class="ic h-4 w-4 text-teal-300" aria-hidden="true"><use href="#i-shield-check"/></svg>Priority queue</li>
+        <li class="hero-chip"><svg class="ic h-4 w-4 text-teal-300" aria-hidden="true"><use href="#i-smartphone"/></svg>No more standing</li>
+      </ul>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-5">
+      <!-- Join form -->
+      <form id="join-form" class="card fade-in p-5 sm:p-6 lg:col-span-3" style="animation-delay:.08s" novalidate>
+        <h2 class="flex items-center gap-2 text-lg font-extrabold">
+          <span class="grid h-8 w-8 place-items-center rounded-xl bg-teal-50 text-teal-600"><svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-ticket"/></svg></span>
+          Get a ticket
+        </h2>
+
+        <p class="mt-5 text-sm font-bold text-slate-700" id="svc-label">1. Choose a service</p>
+        <div id="svc-cards" role="group" aria-labelledby="svc-label" class="mt-2 grid gap-3 sm:grid-cols-2"></div>
+
+        <p class="mt-6 text-sm font-bold text-slate-700">2. Your details</p>
+        <div class="mt-2 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="label" for="c-name">Full name</label>
+            <input id="c-name" class="input" type="text" autocomplete="name" maxlength="60" placeholder="e.g. Jane Doe" required />
+          </div>
+          <div>
+            <label class="label" for="c-phone">Phone number</label>
+            <input id="c-phone" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="e.g. +1 555 010 0100" required />
+          </div>
+        </div>
+
+        <fieldset class="mt-6">
+          <legend class="text-sm font-bold text-slate-700">3. Priority</legend>
+          <div class="mt-2 grid gap-2 sm:grid-cols-3">
+            <label class="prio relative block" data-level="0">
+              <input type="radio" name="priority" value="0" checked />
+              <span class="prio-body"><svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-shield-check"/></svg>Regular</span>
+            </label>
+            <label class="prio relative block" data-level="1">
+              <input type="radio" name="priority" value="1" />
+              <span class="prio-body"><svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-accessibility"/></svg>Senior / Disabled</span>
+            </label>
+            <label class="prio relative block" data-level="2">
+              <input type="radio" name="priority" value="2" />
+              <span class="prio-body"><svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-siren"/></svg>Emergency</span>
+            </label>
+          </div>
+          <p class="mt-2 text-xs text-slate-500">Senior / Disabled and Emergency tickets are called first. Staff may ask for proof.</p>
+        </fieldset>
+
+        <div id="join-error" role="alert" class="mt-4"></div>
+
+        <button id="join-btn" type="submit" class="btn btn-primary mt-5 w-full !min-h-[3.25rem] text-base">
+          <svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-ticket"/></svg><span>Get my ticket</span>
+        </button>
+      </form>
+
+      <!-- Ticket + live queue -->
+      <div id="cust-side" class="space-y-6 lg:col-span-2">
+        <div id="ticket-panel" aria-live="polite"></div>
+        <div id="live-queue" class="card fade-in p-5" style="animation-delay:.16s"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN ============ -->
+  <section id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" tabindex="-1" hidden>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight">Control room</h1>
+        <p class="text-sm text-slate-500">Call, serve and manage every queue from one place.</p>
+      </div>
+      <button id="setup-toggle" type="button" class="btn btn-navy" data-action="toggle-setup" aria-expanded="false" aria-controls="setup-panel">
+        <svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-sliders"/></svg>Setup
+        <svg id="setup-chevron" class="ic h-4 w-4 transition-transform" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+    </div>
+
+    <div id="setup-panel" hidden>
+      <div class="mt-4 grid gap-4 md:grid-cols-2">
+        <form id="svc-form" class="card p-5" novalidate>
+          <h2 class="flex items-center gap-2 font-extrabold"><svg class="ic h-5 w-5 text-teal-600" aria-hidden="true"><use href="#i-plus"/></svg>Add service</h2>
+          <div class="mt-4 space-y-3">
+            <div><label class="label" for="s-name">Service name</label><input id="s-name" class="input" maxlength="60" placeholder="e.g. Passport Office" /></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="label" for="s-prefix">Prefix (1-3)</label><input id="s-prefix" class="input uppercase" maxlength="3" placeholder="P" /></div>
+              <div><label class="label" for="s-time">Avg. minutes</label><input id="s-time" class="input" type="number" min="1" max="240" value="5" /></div>
+            </div>
+            <button type="submit" class="btn btn-primary w-full"><svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-plus"/></svg>Create service</button>
+          </div>
+        </form>
+        <form id="ctr-form" class="card p-5" novalidate>
+          <h2 class="flex items-center gap-2 font-extrabold"><svg class="ic h-5 w-5 text-teal-600" aria-hidden="true"><use href="#i-plus"/></svg>Add counter</h2>
+          <div class="mt-4 space-y-3">
+            <div><label class="label" for="k-service">Service</label><select id="k-service" class="input"></select></div>
+            <div><label class="label" for="k-name">Counter name</label><input id="k-name" class="input" maxlength="40" placeholder="e.g. Counter 3" /></div>
+            <button type="submit" class="btn btn-primary w-full"><svg class="ic h-5 w-5" aria-hidden="true"><use href="#i-plus"/></svg>Add counter</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="admin-stats" class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+
+    <h2 class="mt-8 mb-3 flex items-center gap-2 text-lg font-extrabold"><svg class="ic h-5 w-5 text-teal-600" aria-hidden="true"><use href="#i-monitor"/></svg>Counters</h2>
+    <div id="admin-counters" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
+
+    <div class="card mt-8 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="flex items-center gap-2 text-lg font-extrabold"><svg class="ic h-5 w-5 text-teal-600" aria-hidden="true"><use href="#i-users"/></svg>Waiting list</h2>
+        <div class="flex items-center gap-2">
+          <label for="a-filter" class="text-sm font-semibold text-slate-600">Service</label>
+          <select id="a-filter" class="input !min-h-0 !w-auto !py-2"></select>
+        </div>
+      </div>
+      <div id="admin-waiting" class="mt-4 overflow-x-auto"></div>
+    </div>
+  </section>
+
+  <!-- ============ DISPLAY BOARD ============ -->
+  <section id="panel-display" role="tabpanel" aria-labelledby="tab-display" tabindex="-1" hidden>
+    <div id="board" class="relative overflow-hidden rounded-3xl p-5 text-white shadow-2xl sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="grid h-12 w-12 place-items-center rounded-2xl bg-teal-500 text-navy-950"><svg class="ic h-7 w-7" aria-hidden="true"><use href="#i-megaphone"/></svg></span>
+          <div>
+            <h1 class="text-2xl font-black tracking-tight sm:text-3xl">Now serving</h1>
+            <p class="text-sm text-navy-200">Please go to your counter when your token appears.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <div id="clock" class="text-2xl font-extrabold tabular-nums sm:text-3xl">--:--:--</div>
+            <div id="clock-date" class="text-xs text-navy-200"></div>
+          </div>
+          <button id="btn-sound" type="button" class="btn btn-ghost" data-action="toggle-sound" aria-pressed="false"></button>
+          <button id="btn-fs" type="button" class="btn btn-ghost" data-action="fullscreen"></button>
+        </div>
+      </div>
+
+      <div id="board-counters" class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+
+      <div class="mt-8">
+        <h2 class="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-[.2em] text-teal-300">
+          <svg class="ic h-4 w-4" aria-hidden="true"><use href="#i-users"/></svg>Next in line</h2>
+        <div id="board-next" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="border-t border-slate-200 bg-white/60 py-4 text-center text-xs font-medium text-slate-500">
+  Built with Flask, SQLite and real-time SSE
+</footer>
+
+<div id="toasts" class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 sm:items-end sm:px-6" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const ESC = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;', '`':'&#96;' };
+const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => ESC[c]);
+const ic = (name, cls = 'h-5 w-5') => `<svg class="ic ${cls}" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+};
+const LS_TICKET = 'queueless.ticket';
+const LS_SOUND = 'queueless.sound';
+const TABS = ['customer', 'admin', 'display'];
+
+function setHTML(target, html) {
+  const el = typeof target === 'string' ? $(target) : target;
+  if (!el || el._h === html) return;
+  const active = document.activeElement;
+  const fk = active && el.contains(active) ? active.getAttribute('data-fk') : null;
+  el.innerHTML = html;
+  el._h = html;
+  if (fk) {
+    const n = el.querySelector('[data-fk="' + fk.replace(/"/g, '\\"') + '"]');
+    if (n) n.focus({ preventScroll: true });
+  }
+}
+function setOptions(sel, html) {
+  const prev = sel.value;
+  setHTML(sel, html);
+  if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+}
+const fmtMin = n => {
+  n = Math.max(0, Math.round(n || 0));
+  if (n === 0) return 'No wait';
+  if (n < 60) return n + ' min';
+  return Math.floor(n / 60) + ' h ' + (n % 60 ? (n % 60) + ' min' : '');
+};
+
+/* ---------- metadata ---------- */
+const PRIO = {
+  0: { label: 'Regular', icon: 'shield-check', cls: 'bg-slate-100 text-slate-700 ring-slate-200', dark: 'bg-white/10 text-navy-100' },
+  1: { label: 'Senior / Disabled', icon: 'accessibility', cls: 'bg-amber-100 text-amber-800 ring-amber-200', dark: 'bg-amber-400 text-navy-950' },
+  2: { label: 'Emergency', icon: 'siren', cls: 'bg-red-100 text-red-700 ring-red-200 pulse-red', dark: 'bg-red-600 text-white pulse-red' }
+};
+function prioBadge(p, o = {}) {
+  const m = PRIO[p] || PRIO[0];
+  const tone = o.dark ? m.dark : m.cls + ' ring-1';
+  const label = o.iconOnly ? '' : `<span${o.hideLabelSm ? ' class="hidden sm:inline"' : ''}>${esc(m.label)}</span>`;
+  return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${tone}" title="${esc(m.label)}">${ic(m.icon, 'h-3.5 w-3.5')}${label}</span>`;
+}
+const STATUS = {
+  waiting:   { label: 'Waiting',        icon: 'clock',        cls: 'bg-navy-100 text-navy-700' },
+  serving:   { label: 'Your turn',      icon: 'bell',         cls: 'bg-white text-teal-700' },
+  served:    { label: 'Served',         icon: 'check-circle', cls: 'bg-emerald-100 text-emerald-700' },
+  noshow:    { label: 'Marked no-show', icon: 'user-x',       cls: 'bg-red-100 text-red-700' },
+  cancelled: { label: 'Cancelled',      icon: 'x-circle',     cls: 'bg-slate-200 text-slate-700' }
+};
+function statusBadge(s) {
+  const m = STATUS[s] || STATUS.waiting;
+  return `<span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${m.cls}">${ic(m.icon, 'h-3.5 w-3.5')}${esc(m.label)}</span>`;
+}
+function svcIconName(name) {
+  const n = String(name || '').toLowerCase();
+  if (/bank|cash|teller|finance|loan|account/.test(n)) return 'landmark';
+  if (/doctor|clinic|hospital|health|medic|dental|pharm/.test(n)) return 'stethoscope';
+  if (/univers|admission|school|college|campus|student/.test(n)) return 'graduation-cap';
+  return 'building';
+}
+
+/* ---------- state ---------- */
+const saved = store.get(LS_TICKET);
+const state = {
+  tab: 'customer', status: 'loading', everLoaded: false, stale: false,
+  services: [], counters: [], waiting: [], serving: [], served: null,
+  selected: null, priority: 0, filter: '', setupOpen: null,
+  myId: saved && saved.id ? saved.id : null,
+  myInit: saved && saved.init ? saved.init : 0,
+  my: null, live: null, sound: store.get(LS_SOUND) === true,
+  armed: null, blinkUntil: {}, seen: null, dupe: null
+};
+const svcById = id => state.services.find(s => s.id === id);
+const ctrById = id => state.counters.find(c => c.id === id);
+const persistMine = () => store.set(LS_TICKET, { id: state.myId, init: state.myInit });
+
+/* ---------- API ---------- */
+async function api(path, opts = {}) {
+  let res;
+  try {
+    res = await fetch('/api' + path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
+  } catch (e) {
+    const err = new Error('Cannot reach the server. Check your connection and try again.');
+    err.network = true;
+    throw err;
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* non-JSON body */ }
+  if (!res.ok) {
+    const err = new Error((data && data.error) || 'Request failed (' + res.status + ')');
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+function friendly(e) {
+  if (/UNIQUE/i.test(e.message)) return 'That prefix is already used by another service. Pick a different one.';
+  return e.message;
+}
+
+/* ---------- toasts ---------- */
+function toast(msg, type = 'success', ms = 4200) {
+  const icon = { success: 'check-circle', error: 'alert-triangle', warn: 'alert-triangle', info: 'bell' }[type] || 'bell';
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type + ' toast-in pointer-events-auto';
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.innerHTML = ic(icon, 'h-5 w-5 mt-0.5') + '<p class="flex-1 font-semibold">' + esc(msg) +
+    '</p><button type="button" aria-label="Dismiss notification" class="rounded-lg p-0.5 opacity-80 hover:opacity-100">' + ic('x-circle', 'h-4 w-4') + '</button>';
+  const close = () => { el.style.transition = 'opacity .25s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 260); };
+  el.querySelector('button').addEventListener('click', close);
+  $('#toasts').appendChild(el);
+  setTimeout(close, ms);
+}
+
+/* ---------- reusable fragments ---------- */
+function emptyState(icon, title, msg, dark) {
+  return `<div class="flex flex-col items-center justify-center rounded-2xl px-4 py-10 text-center ${dark ? 'text-navy-200' : 'text-slate-500'}">
+    <span class="mb-3 grid h-14 w-14 place-items-center rounded-2xl ${dark ? 'bg-white/10 text-teal-300' : 'bg-slate-100 text-slate-400'}">${ic(icon, 'h-7 w-7')}</span>
+    <p class="font-extrabold ${dark ? 'text-white' : 'text-slate-700'}">${esc(title)}</p>
+    <p class="mt-1 max-w-xs text-sm">${esc(msg)}</p></div>`;
+}
+function errorPanel(msg, dark) {
+  return `<div class="flex flex-col items-center justify-center rounded-2xl px-4 py-10 text-center ${dark ? 'text-navy-100' : 'text-slate-600'}" role="alert">
+    <span class="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-red-100 text-red-600">${ic('alert-triangle', 'h-7 w-7')}</span>
+    <p class="font-extrabold ${dark ? 'text-white' : 'text-slate-800'}">Something went wrong</p>
+    <p class="mt-1 max-w-xs text-sm">${esc(msg || 'Could not load data.')}</p>
+    <button type="button" class="btn ${dark ? 'btn-ghost' : 'btn-navy'} mt-4" data-action="retry" data-fk="retry">${ic('refresh', 'h-4 w-4')}Try again</button></div>`;
+}
+const skel = (h, n = 1, dark = false) => Array.from({ length: n }, () => `<div class="${dark ? 'skeleton-dark' : 'skeleton'}" style="height:${h}"></div>`).join('');
+const loadError = () => state.status === 'error' && !state.everLoaded;
+
+/* ---------- data refresh ---------- */
+let inflight = false, queued = false, refreshTimer = null;
+function scheduleRefresh() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 120); }
+
+async function refresh() {
+  if (inflight) { queued = true; return; }
+  inflight = true;
+  try {
+    const [services, counters, waiting, serving, served] = await Promise.all([
+      api('/services'), api('/counters'), api('/tickets?status=waiting'), api('/tickets?status=serving'),
+      state.tab === 'admin' ? api('/tickets?status=served') : Promise.resolve(null)
+    ]);
+    state.services = services; state.counters = counters; state.waiting = waiting; state.serving = serving;
+    if (served) state.served = served;
+    await refreshMine();
+    detectCalls();
+    state.status = 'ready'; state.everLoaded = true; state.stale = false;
+    if (state.setupOpen === null) state.setupOpen = services.length === 0;
+  } catch (e) {
+    state.stale = true;
+    if (!state.everLoaded) state.status = 'error';
+    state.errorMsg = e.message;
+  } finally {
+    inflight = false;
+  }
+  render();
+  if (queued) { queued = false; refresh(); }
+}
+
+async function refreshMine() {
+  if (!state.myId) { state.my = null; return; }
+  try {
+    const t = await api('/tickets/' + state.myId);
+    const prev = state.my;
+    state.my = t;
+    if (t.status === 'waiting') {
+      const w = t.estimated_wait_minutes || 0;
+      if (w > state.myInit) { state.myInit = w; persistMine(); }
+    }
+    if (prev && prev.status !== 'serving' && t.status === 'serving') onMyTurn();
+  } catch (e) {
+    if (e.status === 404) clearMine(); else throw e;
+  }
+}
+function clearMine() { state.myId = null; state.my = null; state.myInit = 0; store.del(LS_TICKET); }
+function adopt(t) {
+  state.myId = t.id; state.my = t; state.myInit = t.estimated_wait_minutes || 0; persistMine();
+}
+function onMyTurn() {
+  toast('It is your turn! Please go to your counter.', 'success', 9000);
+  if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch (e) { /* ignore */ } }
+  if (state.sound) chime();
+}
+
+/* detect newly called tokens for blink + beep on the display board */
+function detectCalls() {
+  const now = {};
+  state.serving.forEach(t => { if (t.counter_id != null) now[t.counter_id] = t.id; });
+  if (state.seen) {
+    let fresh = false;
+    Object.keys(now).forEach(cid => {
+      if (state.seen[cid] !== now[cid]) { state.blinkUntil[cid] = Date.now() + 5400; fresh = true; }
+    });
+    if (fresh) {
+      if (state.sound && state.tab === 'display') chime();
+      setTimeout(() => { if (state.tab === 'display') render(); }, 5500);
+    }
+  }
+  state.seen = now;
+}
+
+/* ---------- sound ---------- */
+let audioCtx = null;
+function ensureAudio() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) { /* unsupported */ }
+}
+function chime() {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [[880, 0], [1175, 0.2], [1568, 0.4]].forEach(([f, d]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + d);
+    g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.45);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0 + d); o.stop(t0 + d + 0.5);
+  });
+}
+
+/* ---------- realtime: SSE with polling fallback ---------- */
+let es = null, pollTimer = null, retryTimer = null;
+function startPolling() { if (!pollTimer) pollTimer = setInterval(refresh, 3000); }
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+function connectSSE() {
+  clearTimeout(retryTimer);
+  if (!('EventSource' in window)) { state.live = false; startPolling(); render(); return; }
+  if (es) { es.close(); es = null; }
+  es = new EventSource('/api/stream');
+  es.addEventListener('update', scheduleRefresh);
+  es.onopen = () => { state.live = true; stopPolling(); renderChrome(); refresh(); };
+  es.onerror = () => {
+    state.live = false;
+    if (es) { es.close(); es = null; }
+    startPolling();
+    renderChrome();
+    retryTimer = setTimeout(connectSSE, 10000);
+  };
+}
+
+/* ---------- rendering: chrome ---------- */
+function renderChrome() {
+  const L = state.live;
+  const c = L === true
+    ? { t: 'Live', icon: 'wifi', cls: 'border-teal-400/40 bg-teal-500/15 text-teal-100', dot: 'bg-teal-400 live-dot' }
+    : L === false
+      ? { t: 'Polling', icon: 'wifi-off', cls: 'border-amber-300/40 bg-amber-400/15 text-amber-100', dot: 'bg-amber-300' }
+      : { t: 'Connecting', icon: 'wifi', cls: 'border-white/20 bg-white/10 text-navy-100', dot: 'bg-slate-300' };
+  setHTML('#live-pill', `<span class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${c.cls}">
+    ${ic(c.icon, 'h-4 w-4')}<span>${c.t}</span><span class="h-2 w-2 rounded-full ${c.dot}"></span></span>`);
+  $('#net-banner').hidden = !(state.stale && state.everLoaded);
+}
+function renderTabs() {
+  TABS.forEach(t => {
+    const b = $('#tab-' + t), on = state.tab === t;
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+    b.className = 'flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition sm:px-5 ' +
+      (on ? 'bg-white text-navy-900 shadow' : 'text-navy-100 hover:bg-white/10');
+    $('#panel-' + t).hidden = !on;
+  });
+}
+
+/* ---------- rendering: customer ---------- */
+function serviceCardsHTML() {
+  if (state.status === 'loading') return skel('8.5rem', 2);
+  if (loadError()) return `<div class="sm:col-span-2">${errorPanel(state.errorMsg)}</div>`;
+  if (!state.services.length) return `<div class="sm:col-span-2">${emptyState('building', 'No services yet', 'An admin can add one from the Admin tab.')}</div>`;
+  return state.services.map(s => {
+    const queue = state.waiting.filter(t => t.service_id === s.id);
+    const ahead = queue.filter(t => t.priority >= state.priority).length;
+    const eta = ahead * s.avg_service_time;
+    const open = state.counters.some(c => c.service_id === s.id);
+    const sel = state.selected === s.id;
+    return `<button type="button" class="svc lift" data-action="select-service" data-id="${s.id}" data-fk="svc-${s.id}" aria-pressed="${sel}">
+      <div class="flex items-start gap-3">
+        <span class="grid h-11 w-11 place-items-center rounded-2xl ${sel ? 'bg-teal-500 text-white' : 'bg-teal-50 text-teal-600'} transition-colors">${ic(svcIconName(s.name), 'h-6 w-6')}</span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2"><span class="truncate font-extrabold">${esc(s.name)}</span>
+            <span class="rounded-md bg-navy-100 px-1.5 py-0.5 text-[11px] font-black text-navy-700">${esc(s.prefix)}</span></div>
+          <div class="mt-0.5 text-xs text-slate-500">About ${s.avg_service_time} min per person</div>
+        </div>
+        ${sel ? `<span class="text-teal-600">${ic('check-circle', 'h-5 w-5')}</span>` : ''}
+      </div>
+      <div class="mt-3 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm">
+        <span class="inline-flex items-center gap-1.5 font-semibold text-slate-600">${ic('users', 'h-4 w-4')}${queue.length} waiting</span>
+        <span class="font-extrabold text-teal-700">${ahead === 0 ? 'No wait if you join' : 'About ' + fmtMin(eta) + ' if you join'}</span>
+      </div>
+      ${open ? '' : `<p class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">${ic('alert-triangle', 'h-3.5 w-3.5')}No counter open yet</p>`}
+    </button>`;
+  }).join('');
+}
+
+function ringHTML(progress, big, small, label) {
+  const r = 44, c = 2 * Math.PI * r, off = c * (1 - Math.min(1, Math.max(0, progress)));
+  return `<div class="relative mx-auto h-24 w-24" role="img" aria-label="${esc(label)}">
+    <svg viewBox="0 0 100 100" class="h-24 w-24 -rotate-90" aria-hidden="true">
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#E2E8F0" stroke-width="9"/>
+      <circle cx="50" cy="50" r="${r}" fill="none" stroke="#14B8A6" stroke-width="9" stroke-linecap="round"
+        stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" class="ring-anim"/></svg>
+    <div class="absolute inset-0 grid place-content-center text-center">
+      <span class="text-xl font-black leading-none text-navy-900">${esc(big)}</span>
+      <span class="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">${esc(small)}</span></div></div>`;
+}
+function notches() {
+  return '<span class="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-page"></span>' +
+         '<span class="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-page"></span>';
+}
+
+function ticketHTML(t) {
+  const svc = svcById(t.service_id) || {};
+  const ctr = t.counter_id != null ? ctrById(t.counter_id) : null;
+  const svcLine = `<span class="inline-flex items-center gap-2 text-sm font-semibold">${ic(svcIconName(svc.name), 'h-4 w-4')}${esc(svc.name || 'Service')}</span>`;
+
+  if (t.status === 'serving') {
+    return `<article class="ticket fade-in" aria-label="Your ticket ${esc(t.token_label)}">
+      <div class="turn-glow rounded-t-3xl bg-gradient-to-br from-teal-500 to-teal-700 px-6 pb-6 pt-5 text-white">
+        <div class="flex items-center justify-between gap-3"><span class="text-teal-50">${svcLine}</span>${statusBadge('serving')}</div>
+        <div class="mt-5 flex items-center gap-3"><span class="bell-ring">${ic('bell', 'h-9 w-9')}</span>
+          <p class="text-3xl font-black leading-tight">Your turn!</p></div>
+        <p class="mt-3 text-sm font-semibold text-teal-50">Please go to</p>
+        <p class="text-3xl font-black leading-tight">${esc(ctr ? ctr.name : 'the counter')}</p>
+      </div>
+      <div class="relative flex h-6 items-center bg-white px-6"><div class="w-full border-t-2 border-dashed border-slate-300"></div>${notches()}</div>
+      <div class="rounded-b-3xl bg-white px-6 pb-6 pt-3 text-center">
+        <p class="text-xs font-bold uppercase tracking-widest text-slate-500">Your token</p>
+        <p class="text-6xl font-black tabular-nums tracking-tight text-navy-900">${esc(t.token_label)}</p>
+        <p class="mt-1 text-sm text-slate-500">Show this token at the counter.</p>
+      </div></article>`;
+  }
+
+  if (t.status !== 'waiting') {
+    const msg = {
+      served: ['Thank you!', 'You have been served. We hope it was quick.'],
+      noshow: ['Marked as no-show', 'You were not at the counter when called. Take a new ticket to rejoin.'],
+      cancelled: ['Ticket cancelled', 'Your place in the queue was released.']
+    }[t.status] || ['Ticket closed', ''];
+    return `<article class="ticket fade-in" aria-label="Your ticket ${esc(t.token_label)}">
+      <div class="rounded-t-3xl bg-gradient-to-br from-navy-800 to-navy-700 px-6 pb-6 pt-5 text-white">
+        <div class="flex items-center justify-between gap-3"><span class="text-navy-100">${svcLine}</span>${statusBadge(t.status)}</div>
+        <p class="mt-4 text-5xl font-black tabular-nums tracking-tight opacity-80">${esc(t.token_label)}</p></div>
+      <div class="relative flex h-6 items-center bg-white px-6"><div class="w-full border-t-2 border-dashed border-slate-300"></div>${notches()}</div>
+      <div class="rounded-b-3xl bg-white px-6 pb-6 pt-3 text-center">
+        <p class="text-lg font-extrabold">${esc(msg[0])}</p><p class="mt-1 text-sm text-slate-500">${esc(msg[1])}</p>
+        <button type="button" class="btn btn-primary mt-4 w-full" data-action="new-ticket" data-fk="new-ticket">${ic('plus', 'h-5 w-5')}Get a new ticket</button>
+      </div></article>`;
+  }
+
+  const pos = t.position || 1, ahead = Math.max(0, pos - 1), wait = t.estimated_wait_minutes || 0;
+  const progress = state.myInit > 0 ? 1 - wait / state.myInit : 1;
+  const next = pos === 1;
+  const armed = state.armed === 'cancel-my';
+  return `<article class="ticket fade-in" aria-label="Your ticket ${esc(t.token_label)}">
+    <div class="rounded-t-3xl bg-gradient-to-br from-navy-900 to-navy-700 px-6 pb-6 pt-5 text-white">
+      <div class="flex items-center justify-between gap-3"><span class="text-navy-100">${svcLine}</span>${statusBadge('waiting')}</div>
+      <p class="mt-5 text-xs font-bold uppercase tracking-widest text-teal-300">Your token</p>
+      <p class="text-6xl font-black tabular-nums tracking-tight sm:text-7xl">${esc(t.token_label)}</p>
+      <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-navy-100"><span class="inline-flex items-center gap-1.5">${ic('user', 'h-4 w-4')}${esc(t.name)}</span>${prioBadge(t.priority, { dark: true })}</div>
+    </div>
+    <div class="relative flex h-6 items-center bg-white px-6"><div class="w-full border-t-2 border-dashed border-slate-300"></div>${notches()}</div>
+    <div class="rounded-b-3xl bg-white px-6 pb-5 pt-3">
+      <div class="grid grid-cols-3 items-center gap-2 text-center">
+        <div><p class="text-3xl font-black text-navy-900">${pos}</p><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Position</p></div>
+        <div><p class="text-3xl font-black text-navy-900">${ahead}</p><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Ahead</p></div>
+        ${ringHTML(progress, next ? 'Next' : String(wait), next ? "you're up" : 'min', next ? 'You are next' : 'Estimated wait ' + wait + ' minutes')}
+      </div>
+      <p class="mt-3 text-center text-sm font-semibold text-slate-600">${next ? 'You are next. Stay close to the counters.' : 'Estimated wait: ' + fmtMin(wait)}</p>
+      <button type="button" class="btn btn-danger mt-4 w-full ${armed ? 'armed' : ''}" data-action="cancel-my" data-fk="cancel-my">
+        ${ic('x-circle', 'h-5 w-5')}${armed ? 'Tap again to confirm' : 'Cancel my ticket'}</button>
+    </div></article>`;
+}
+
+function ticketPanelHTML() {
+  if (!state.myId) {
+    return `<div class="card fade-in">${emptyState('ticket', 'No active ticket', 'Join a queue and your digital ticket will appear here.')}</div>`;
+  }
+  if (!state.my) {
+    if (loadError()) return `<div class="card">${errorPanel(state.errorMsg)}</div>`;
+    return `<div class="card space-y-3 p-5">${skel('7rem')}${skel('5rem')}</div>`;
+  }
+  return ticketHTML(state.my);
+}
+
+function liveQueueHTML() {
+  const sid = state.my && state.my.status === 'waiting' ? state.my.service_id : state.selected;
+  const svc = sid != null ? svcById(sid) : null;
+  const head = `<h3 class="flex items-center gap-2 font-extrabold">${ic('users', 'h-5 w-5 text-teal-600')}Live queue${svc ? ' <span class="font-semibold text-slate-500">&middot; ' + esc(svc.name) + '</span>' : ''}</h3>`;
+  if (state.status === 'loading') return head + `<div class="mt-3 space-y-2">${skel('2.6rem', 3)}</div>`;
+  if (!svc) return head + emptyState('inbox', 'Pick a service', 'Choose a service to preview its queue.');
+  const list = state.waiting.filter(t => t.service_id === svc.id);
+  if (!list.length) return head + emptyState('inbox', 'Queue is clear', 'Nobody is waiting right now.');
+  const rows = list.slice(0, 8).map((t, i) => {
+    const me = state.my && t.id === state.my.id;
+    return `<li class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 ${me ? 'bg-teal-50 ring-2 ring-teal-400' : 'bg-slate-50'}">
+      <span class="flex items-center gap-2.5"><span class="w-5 text-sm font-black text-slate-400">${i + 1}</span>
+        <span class="font-extrabold ${me ? 'text-teal-700' : ''}">${esc(t.token_label)}</span>
+        ${t.priority > 0 ? prioBadge(t.priority, { iconOnly: true }) : ''}
+        ${me ? '<span class="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-bold text-white">You</span>' : ''}</span>
+      <span class="text-xs font-semibold text-slate-500">${fmtMin(t.estimated_wait_minutes)}</span></li>`;
+  }).join('');
+  const more = list.length > 8 ? `<p class="mt-2 text-center text-xs font-semibold text-slate-500">+${list.length - 8} more waiting</p>` : '';
+  return head + `<ul class="mt-3 space-y-2">${rows}</ul>${more}`;
+}
+
+function renderCustomer() {
+  setHTML('#svc-cards', serviceCardsHTML());
+  setHTML('#ticket-panel', ticketPanelHTML());
+  setHTML('#live-queue', liveQueueHTML());
+  $('#cust-side').classList.toggle('max-lg:order-first', !!state.myId);
+  const t = state.my;
+  document.title = t && t.status === 'serving' ? 'Your turn! | QueueLess'
+    : t && t.status === 'waiting' ? t.token_label + ' (#' + t.position + ') | QueueLess'
+    : 'QueueLess | Wait smart. Not in line.';
+}
+
+/* ---------- rendering: admin ---------- */
+function statCard(icon, label, value, tone) {
+  const tones = { teal: 'bg-teal-50 text-teal-600', navy: 'bg-navy-100 text-navy-700', green: 'bg-emerald-50 text-emerald-600', amber: 'bg-amber-50 text-amber-600' };
+  return `<div class="card lift p-4"><div class="flex items-center gap-3">
+    <span class="grid h-11 w-11 place-items-center rounded-2xl ${tones[tone]}">${ic(icon, 'h-6 w-6')}</span>
+    <div><p class="text-2xl font-black leading-none">${esc(value)}</p><p class="mt-1 text-xs font-bold uppercase tracking-wide text-slate-500">${esc(label)}</p></div></div></div>`;
+}
+function statsHTML() {
+  if (state.status === 'loading') return skel('5.2rem', 4);
+  const w = state.waiting;
+  const avg = w.length ? Math.round(w.reduce((a, t) => a + (t.estimated_wait_minutes || 0), 0) / w.length) : 0;
+  return statCard('users', 'Waiting', w.length, 'teal') +
+    statCard('clock', 'Avg. wait', avg + ' min', 'amber') +
+    statCard('check-circle', 'Served', state.served ? state.served.length : '-', 'green') +
+    statCard('activity', 'Serving now', state.serving.length + '/' + state.counters.length, 'navy');
+}
+function counterCardHTML(c) {
+  const svc = svcById(c.service_id) || {};
+  const cur = state.serving.find(t => t.id === c.current_ticket_id) || null;
+  const queued = state.waiting.filter(t => t.service_id === c.service_id).length;
+  return `<article class="card lift fade-in p-5">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0"><h3 class="truncate text-lg font-extrabold">${esc(c.name)}</h3>
+        <p class="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">${ic(svcIconName(svc.name), 'h-4 w-4')}${esc(svc.name || 'Service')}</p></div>
+      <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${cur ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-500'}">
+        <span class="h-2 w-2 rounded-full ${cur ? 'bg-teal-500 live-dot' : 'bg-slate-400'}"></span>${cur ? 'Busy' : 'Idle'}</span>
+    </div>
+    <div class="mt-4 rounded-2xl ${cur ? 'bg-gradient-to-br from-navy-900 to-navy-700 text-white' : 'bg-slate-50 text-slate-400'} px-4 py-4 text-center">
+      <p class="text-[11px] font-bold uppercase tracking-widest ${cur ? 'text-teal-300' : ''}">Now serving</p>
+      <p class="mt-1 text-4xl font-black tabular-nums tracking-tight">${cur ? esc(cur.token_label) : '--'}</p>
+      ${cur ? `<div class="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs text-navy-100"><span>${esc(cur.name)}</span>${prioBadge(cur.priority, { dark: true })}</div>` : ''}
+    </div>
+    <div class="mt-4 grid grid-cols-3 gap-2">
+      <button type="button" class="btn btn-primary col-span-3" data-action="call-next" data-id="${c.id}" data-fk="call-${c.id}" ${cur || !queued ? 'disabled' : ''}>${ic('phone-call', 'h-5 w-5')}Call next</button>
+      <button type="button" class="btn btn-ok col-span-2" data-action="serve" data-id="${cur ? cur.id : ''}" data-fk="serve-${c.id}" ${cur ? '' : 'disabled'}>${ic('check', 'h-5 w-5')}Served</button>
+      <button type="button" class="btn btn-warn" data-action="noshow" data-id="${cur ? cur.id : ''}" data-fk="noshow-${c.id}" ${cur ? '' : 'disabled'}>${ic('user-x', 'h-5 w-5')}<span class="sr-only sm:not-sr-only">No-show</span></button>
+    </div>
+    <p class="mt-3 text-center text-xs font-semibold text-slate-500">${queued} waiting for this service</p></article>`;
+}
+function countersHTML() {
+  if (state.status === 'loading') return skel('17rem', 3);
+  if (loadError()) return `<div class="card sm:col-span-2 xl:col-span-3">${errorPanel(state.errorMsg)}</div>`;
+  if (!state.counters.length) return `<div class="card sm:col-span-2 xl:col-span-3">${emptyState('monitor', 'No counters yet', 'Open Setup and add a counter to a service.')}</div>`;
+  return state.counters.map(counterCardHTML).join('');
+}
+function waitingTableHTML() {
+  if (state.status === 'loading') return skel('2.8rem', 4);
+  if (loadError()) return errorPanel(state.errorMsg);
+  let list = state.waiting;
+  if (state.filter) list = list.filter(t => String(t.service_id) === state.filter);
+  if (!list.length) return emptyState('inbox', 'Nobody is waiting', 'New tickets appear here instantly.');
+  const rows = list.map(t => {
+    const svc = svcById(t.service_id) || {};
+    const armed = state.armed === 'cancel-' + t.id;
+    return `<tr class="border-t border-slate-100 transition-colors hover:bg-slate-50">
+      <td class="py-3 pl-2 pr-3 font-black text-slate-400">${t.position || ''}</td>
+      <td class="py-3 pr-3"><div class="font-extrabold">${esc(t.token_label)}</div><div class="text-xs text-slate-500">${esc(t.name)}</div></td>
+      <td class="hidden py-3 pr-3 md:table-cell"><span class="inline-flex items-center gap-1.5 text-slate-600">${ic(svcIconName(svc.name), 'h-4 w-4')}${esc(svc.name || '')}</span></td>
+      <td class="py-3 pr-3">${prioBadge(t.priority, { hideLabelSm: true })}</td>
+      <td class="py-3 pr-3 font-semibold text-slate-600">${fmtMin(t.estimated_wait_minutes)}</td>
+      <td class="py-3 pr-2 text-right"><button type="button" class="btn btn-danger !min-h-0 !px-3 !py-1.5 ${armed ? 'armed' : ''}" data-action="cancel-wait" data-id="${t.id}" data-fk="cw-${t.id}">
+        ${ic('x-circle', 'h-4 w-4')}<span class="hidden sm:inline">${armed ? 'Confirm' : 'Cancel'}</span><span class="sr-only sm:hidden">Cancel ticket ${esc(t.token_label)}</span></button></td></tr>`;
+  }).join('');
+  return `<table class="w-full min-w-[22rem] text-left text-sm"><caption class="sr-only">Waiting tickets in priority order</caption>
+    <thead><tr class="text-xs font-bold uppercase tracking-wide text-slate-500">
+      <th scope="col" class="pb-2 pl-2 pr-3">#</th><th scope="col" class="pb-2 pr-3">Token</th>
+      <th scope="col" class="hidden pb-2 pr-3 md:table-cell">Service</th><th scope="col" class="pb-2 pr-3">Priority</th>
+      <th scope="col" class="pb-2 pr-3">Est. wait</th><th scope="col" class="pb-2 pr-2 text-right">Action</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function renderAdmin() {
+  setHTML('#admin-stats', statsHTML());
+  setHTML('#admin-counters', countersHTML());
+  setHTML('#admin-waiting', waitingTableHTML());
+  setOptions($('#a-filter'), '<option value="">All services</option>' + state.services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''));
+  $('#a-filter').value = state.filter;
+  setOptions($('#k-service'), '<option value="">Select a service</option>' + state.services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''));
+  const open = !!state.setupOpen;
+  $('#setup-panel').hidden = !open;
+  $('#setup-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  $('#setup-chevron').style.transform = open ? 'rotate(180deg)' : '';
+}
+
+/* ---------- rendering: display board ---------- */
+function boardCardHTML(c) {
+  const svc = svcById(c.service_id) || {};
+  const cur = state.serving.find(t => t.id === c.current_ticket_id) || null;
+  const blink = (state.blinkUntil[c.id] || 0) > Date.now();
+  const emer = !!cur && cur.priority === 2;
+  if (!cur) {
+    return `<article class="board-card p-6 text-center opacity-70 sm:p-8" aria-label="${esc(c.name)} is available">
+      <div class="flex items-center justify-between text-sm text-navy-200"><span class="inline-flex items-center gap-2">${ic(svcIconName(svc.name), 'h-4 w-4')}${esc(svc.name || '')}</span></div>
+      <p class="mt-6 text-xs font-bold uppercase tracking-[.3em] text-navy-300">Now serving</p>
+      <p class="board-token mt-2 text-navy-500">--</p>
+      <div class="mt-5 inline-flex items-center gap-3 rounded-2xl bg-white/5 px-5 py-2 text-xl font-bold text-navy-200">${ic('monitor', 'h-6 w-6')}${esc(c.name)} is available</div></article>`;
+  }
+  return `<article class="board-card p-6 text-center sm:p-8 ${emer ? 'emergency' : ''} ${blink ? 'blink-card' : ''}" aria-label="Now serving ${esc(cur.token_label)} at ${esc(c.name)}">
+    <div class="flex items-center justify-between gap-2 text-sm text-navy-200">
+      <span class="inline-flex items-center gap-2">${ic(svcIconName(svc.name), 'h-4 w-4')}${esc(svc.name || '')}</span>
+      ${emer ? `<span class="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-xs font-black text-white pulse-red">${ic('siren', 'h-4 w-4')}EMERGENCY</span>`
+        : cur.priority === 1 ? prioBadge(1, { dark: true }) : ''}
+    </div>
+    <p class="mt-5 text-xs font-bold uppercase tracking-[.3em] text-teal-300">Now serving</p>
+    <p class="board-token mt-2 ${emer ? 'text-red-300' : 'text-white'}">${esc(cur.token_label)}</p>
+    <div class="mt-5 inline-flex items-center gap-3 rounded-2xl bg-white/10 px-5 py-2 text-xl font-extrabold sm:text-2xl">
+      ${ic('arrow-right', 'h-6 w-6 text-teal-300')}${ic('monitor', 'h-6 w-6')}${esc(c.name)}</div></article>`;
+}
+function renderDisplay() {
+  let counters;
+  if (state.status === 'loading') counters = skel('15rem', 3, true);
+  else if (loadError()) counters = `<div class="md:col-span-2 xl:col-span-3">${errorPanel(state.errorMsg, true)}</div>`;
+  else if (!state.counters.length) counters = `<div class="md:col-span-2 xl:col-span-3">${emptyState('monitor', 'No counters open', 'Add a counter from the Admin tab.', true)}</div>`;
+  else counters = state.counters.map(boardCardHTML).join('');
+  setHTML('#board-counters', counters);
+
+  let next;
+  if (state.status === 'loading') next = skel('4.5rem', 5, true);
+  else if (!state.waiting.length) next = `<div class="col-span-full">${emptyState('inbox', 'Queue is clear', 'Nobody is waiting right now.', true)}</div>`;
+  else next = state.waiting.slice(0, 5).map((t, i) => {
+    const svc = svcById(t.service_id) || {};
+    const emer = t.priority === 2;
+    return `<div class="rounded-2xl border ${emer ? 'border-red-500 bg-red-950/50' : 'border-white/10 bg-white/5'} px-4 py-3 text-center">
+      <div class="flex items-center justify-between text-xs text-navy-300"><span class="font-bold">#${i + 1}</span>
+        ${emer ? `<span class="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 font-black text-white pulse-red">${ic('siren', 'h-3 w-3')}SOS</span>`
+          : t.priority === 1 ? `<span class="text-amber-300" title="Senior / Disabled">${ic('accessibility', 'h-4 w-4')}</span>` : ''}</div>
+      <div class="mt-1 text-2xl font-black tabular-nums ${emer ? 'text-red-300' : 'text-white'}">${esc(t.token_label)}</div>
+      <div class="truncate text-xs text-navy-300">${esc(svc.name || '')}</div></div>`;
+  }).join('');
+  setHTML('#board-next', next);
+
+  setHTML('#btn-sound', ic(state.sound ? 'volume-2' : 'volume-x', 'h-5 w-5') + `<span class="hidden sm:inline">${state.sound ? 'Sound on' : 'Sound off'}</span>`);
+  $('#btn-sound').setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+  $('#btn-sound').setAttribute('aria-label', state.sound ? 'Turn sound off' : 'Turn sound on');
+  renderFsBtn();
+  tickClock();
+}
+function renderFsBtn() {
+  const on = !!document.fullscreenElement;
+  setHTML('#btn-fs', ic(on ? 'minimize' : 'maximize', 'h-5 w-5') + `<span class="hidden sm:inline">${on ? 'Exit' : 'Fullscreen'}</span>`);
+  $('#btn-fs').setAttribute('aria-label', on ? 'Exit full screen' : 'Enter full screen');
+}
+function tickClock() {
+  if (state.tab !== 'display') return;
+  const d = new Date();
+  $('#clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('#clock-date').textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function render() {
+  renderChrome();
+  if (state.tab === 'customer') renderCustomer();
+  else if (state.tab === 'admin') renderAdmin();
+  else renderDisplay();
+}
+
+/* ---------- tabs + hash deep link ---------- */
+function setTab(tab, updateHash = true) {
+  if (!TABS.includes(tab)) tab = 'customer';
+  state.tab = tab;
+  renderTabs();
+  if (updateHash && location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+  render();
+  if (tab === 'admin') refresh();
+}
+
+/* ---------- actions ---------- */
+let armTimer = null;
+function arm(key, fn) {
+  if (state.armed === key) { clearTimeout(armTimer); state.armed = null; render(); fn(); return; }
+  state.armed = key; render();
+  clearTimeout(armTimer);
+  armTimer = setTimeout(() => { state.armed = null; render(); }, 3500);
+}
+async function post(path, okMsg, btn) {
+  if (btn) { btn.disabled = true; btn.classList.add('is-busy'); }
+  try {
+    const r = await api(path, { method: 'POST' });
+    toast(typeof okMsg === 'function' ? okMsg(r) : okMsg);
+    return r;
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    if (btn) btn.classList.remove('is-busy');
+    refresh();
+  }
+  return null;
+}
+
+function showJoinError(msg, focusSel, track) {
+  setHTML('#join-error', `<div class="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
+    ${ic('alert-triangle', 'h-5 w-5')}<span class="flex-1">${esc(msg)}</span>
+    ${track ? `<button type="button" class="btn btn-danger !min-h-0 !py-1.5" data-action="track-existing">Track my ticket</button>` : ''}</div>`);
+  if (focusSel) { const f = $(focusSel); if (f) f.focus(); }
+}
+async function onJoin(ev) {
+  ev.preventDefault();
+  setHTML('#join-error', '');
+  const name = $('#c-name').value.trim(), phone = $('#c-phone').value.trim();
+  if (!state.selected) return showJoinError('Choose a service first.');
+  if (!name) return showJoinError('Please enter your name.', '#c-name');
+  if (!/^[+()\-\s\d]{5,20}$/.test(phone)) return showJoinError('Enter a valid phone number (digits, spaces, + and -).', '#c-phone');
+  const btn = $('#join-btn');
+  btn.disabled = true; btn.classList.add('is-busy');
+  try {
+    const t = await api('/tickets/join', { method: 'POST', body: JSON.stringify({ service_id: state.selected, name, phone, priority: state.priority }) });
+    adopt(t);
+    toast('Ticket ' + t.token_label + ' issued. We will keep your place.');
+    render();
+    refresh();
+    if (window.innerWidth < 1024) $('#ticket-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    if (e.status === 400 && e.data && e.data.existing_ticket) {
+      state.dupe = { sid: state.selected, phone };
+      showJoinError('You already have ticket ' + e.data.existing_ticket + ' in this service.', null, true);
+    } else {
+      showJoinError(e.message);
+    }
+  } finally {
+    btn.disabled = false; btn.classList.remove('is-busy');
+  }
+}
+async function trackExisting() {
+  if (!state.dupe) return;
+  try {
+    const list = await api('/tickets?service_id=' + encodeURIComponent(state.dupe.sid));
+    const t = list.find(x => x.phone === state.dupe.phone && (x.status === 'waiting' || x.status === 'serving'));
+    if (!t) { toast('Could not find that ticket.', 'error'); return; }
+    adopt(t); setHTML('#join-error', ''); toast('Now tracking ' + t.token_label + '.'); render(); refresh();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function onServiceSubmit(ev) {
+  ev.preventDefault();
+  const name = $('#s-name').value.trim(), prefix = $('#s-prefix').value.trim().toUpperCase(), time = Number($('#s-time').value);
+  if (!name) return toast('Enter a service name.', 'error');
+  if (!/^[A-Z0-9]{1,3}$/.test(prefix)) return toast('Prefix must be 1 to 3 letters or digits.', 'error');
+  if (!Number.isInteger(time) || time < 1 || time > 240) return toast('Average minutes must be between 1 and 240.', 'error');
+  try {
+    const s = await api('/services', { method: 'POST', body: JSON.stringify({ name, prefix, avg_service_time: time }) });
+    toast('Service "' + s.name + '" created.');
+    $('#s-name').value = ''; $('#s-prefix').value = ''; $('#s-time').value = '5';
+    refresh();
+  } catch (e) { toast(friendly(e), 'error'); }
+}
+async function onCounterSubmit(ev) {
+  ev.preventDefault();
+  const sid = Number($('#k-service').value), name = $('#k-name').value.trim();
+  if (!sid) return toast('Select a service for the counter.', 'error');
+  if (!name) return toast('Enter a counter name.', 'error');
+  try {
+    const c = await api('/counters', { method: 'POST', body: JSON.stringify({ service_id: sid, name }) });
+    toast('Counter "' + c.name + '" added.');
+    $('#k-name').value = '';
+    refresh();
+  } catch (e) { toast(friendly(e), 'error'); }
+}
+
+function toggleFullscreen() {
+  const el = $('#board');
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (!el.requestFullscreen) { toast('Fullscreen is not supported in this browser.', 'warn'); return; }
+  el.requestFullscreen().catch(() => toast('Could not enter fullscreen.', 'warn'));
+}
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const id = Number(el.dataset.id);
+  switch (el.dataset.action) {
+    case 'tab': setTab(el.dataset.tab); break;
+    case 'retry': state.status = state.everLoaded ? state.status : 'loading'; render(); refresh(); if (!es && state.live !== true) connectSSE(); break;
+    case 'select-service':
+      state.selected = state.selected === id ? null : id;
+      setHTML('#join-error', ''); render(); break;
+    case 'track-existing': trackExisting(); break;
+    case 'cancel-my': arm('cancel-my', async () => {
+      if (!state.myId) return;
+      const r = await post('/tickets/' + state.myId + '/cancel', 'Your ticket was cancelled.');
+      if (r) { state.my = r; render(); }
+    }); break;
+    case 'new-ticket': clearMine(); render(); $('#c-name').focus(); break;
+    case 'call-next': post('/counters/' + id + '/call_next', r => 'Calling ' + r.token_label + (ctrById(id) ? ' to ' + ctrById(id).name : ''), el); break;
+    case 'serve': post('/tickets/' + id + '/serve', r => r.token_label + ' marked as served.', el); break;
+    case 'noshow': post('/tickets/' + id + '/noshow', r => r.token_label + ' marked as no-show.', el); break;
+    case 'cancel-wait': arm('cancel-' + id, () => post('/tickets/' + id + '/cancel', r => 'Ticket ' + r.token_label + ' cancelled.')); break;
+    case 'toggle-setup': state.setupOpen = !state.setupOpen; renderAdmin(); break;
+    case 'toggle-sound':
+      state.sound = !state.sound; store.set(LS_SOUND, state.sound);
+      if (state.sound) { ensureAudio(); chime(); }
+      render(); break;
+    case 'fullscreen': toggleFullscreen(); break;
+    default: break;
+  }
+});
+
+document.addEventListener('keydown', ev => {
+  if (ev.target.getAttribute && ev.target.getAttribute('role') === 'tab' && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+    const i = TABS.indexOf(state.tab), d = ev.key === 'ArrowRight' ? 1 : -1;
+    const next = TABS[(i + d + TABS.length) % TABS.length];
+    setTab(next); $('#tab-' + next).focus();
+  }
+});
+document.addEventListener('pointerdown', () => { if (state.sound) ensureAudio(); }, { once: true });
+document.addEventListener('fullscreenchange', renderFsBtn);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (TABS.includes(h) && h !== state.tab) setTab(h, false);
+});
+
+$('#join-form').addEventListener('submit', onJoin);
+$('#svc-form').addEventListener('submit', onServiceSubmit);
+$('#ctr-form').addEventListener('submit', onCounterSubmit);
+$$('input[name="priority"]').forEach(r => r.addEventListener('change', () => {
+  state.priority = Number(r.value); setHTML('#svc-cards', serviceCardsHTML());
+}));
+$('#a-filter').addEventListener('change', e => { state.filter = e.target.value; setHTML('#admin-waiting', waitingTableHTML()); });
+$('#s-prefix').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
+
+/* ---------- boot ---------- */
+setInterval(tickClock, 1000);
+const startTab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'customer';
+setTab(startTab, false);
+refresh();
+connectSSE();
+})();
+</script>
+</body>
+</html>
